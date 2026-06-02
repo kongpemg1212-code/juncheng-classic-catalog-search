@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JUNCHENG + Classic 产品检索</title>
+  <link rel="icon" href="data:,">
+  <script src="assets/search_index.js" defer></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17202c;
+      --muted: #607085;
+      --line: #d7dde6;
+      --soft: #f4f6f8;
+      --panel: #fff;
+      --accent: #a72b2b;
+      --blue: #0b6f91;
+      --mark: rgba(167, 43, 43, .18);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--soft);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,.96);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(10px);
+    }
+    .bar {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 13px 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+    .title { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+    .count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .filters, .search { grid-column: 1 / -1; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .search {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+    input {
+      min-width: 0;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 16px;
+      background: #fff;
+    }
+    button {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 11px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.primary, .chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .chip { min-height: 32px; padding: 6px 10px; font-size: 13px; }
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px 16px 28px;
+      display: grid;
+      grid-template-columns: minmax(340px, 450px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .results { display: grid; gap: 8px; }
+    .result {
+      display: grid;
+      grid-template-columns: 132px minmax(0, 1fr);
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .result.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .result img {
+      width: 132px;
+      aspect-ratio: 1.45 / 1;
+      object-fit: contain;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+    .meta { min-width: 0; display: grid; gap: 6px; align-content: start; }
+    .part { font-size: 15px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
+    .sub { color: var(--muted); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+    .badge {
+      width: fit-content;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 2px 6px;
+      color: var(--blue);
+      background: #f8fbfc;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .viewer {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .viewer-head {
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+    }
+    .viewer-title { min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+    .page-wrap { position: relative; overflow: auto; max-height: calc(100vh - 198px); background: #eef1f5; }
+    .page-stage { position: relative; width: min(100%, 1200px); margin: 0 auto; background: #fff; }
+    .page-stage img { display: block; width: 100%; height: auto; }
+    .highlight {
+      position: absolute;
+      border: 2px solid var(--accent);
+      background: var(--mark);
+      box-shadow: 0 0 0 9999px rgba(23,32,44,.12);
+      pointer-events: none;
+    }
+    .empty {
+      padding: 16px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    @media (max-width: 900px) {
+      .bar { grid-template-columns: 1fr; }
+      .count { white-space: normal; }
+      main { grid-template-columns: 1fr; padding: 10px; }
+      .viewer { order: -1; }
+      .result { grid-template-columns: 116px minmax(0, 1fr); }
+      .result img { width: 116px; }
+      .page-wrap { max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="title">JUNCHENG + Classic 产品检索</div>
+      <div class="count" id="count">加载中...</div>
+      <div class="filters" id="filters"></div>
+      <div class="search">
+        <input id="query" autocomplete="off" placeholder="输入 SY / SYC 型号 / OEM / 车型 / 名称">
+        <button class="primary" id="clear" type="button">清空</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="results" id="results"><div class="empty">正在加载索引...</div></section>
+    <section class="viewer" id="viewer"></section>
+  </main>
+  <script>
+    const count = document.getElementById('count');
+    const query = document.getElementById('query');
+    const clear = document.getElementById('clear');
+    const results = document.getElementById('results');
+    const viewer = document.getElementById('viewer');
+    const filters = document.getElementById('filters');
+    let rows = [];
+    let activeId = '';
+    let activeCatalog = 'all';
+    const catalogs = [
+      ['all', '全部'],
+      ['juncheng_2026ws', 'JUNCHENG 2026WS'],
+      ['classic_car', 'Classic Car'],
+    ];
+    function norm(value) {
+      return String(value || '').normalize('NFKC').replace(/[‐‑‒–—−－]/g, '-').replace(/\s+/g, '').toUpperCase();
+    }
+    function renderFilters() {
+      filters.innerHTML = catalogs.map(([id, label]) => `<button type="button" class="chip ${id === activeCatalog ? 'active' : ''}" data-catalog="${id}">${label}</button>`).join('');
+    }
+    function renderViewer(row) {
+      if (!row) {
+        viewer.innerHTML = '<div class="empty">没有可显示的页面。</div>';
+        return;
+      }
+      const box = row.bb || {left:0, top:0, width:0, height:0};
+      viewer.innerHTML = `
+        <div class="viewer-head">
+          <div class="viewer-title">${row.m} · ${row.cl} · PDF P${row.pg}</div>
+          <button type="button" disabled>GitHub Pages</button>
+        </div>
+        <div class="page-wrap">
+          <div class="page-stage">
+            <img src="${row.pi}" alt="PDF 第 ${row.pg} 页">
+            <div class="highlight" style="left:${box.left}%;top:${box.top}%;width:${box.width}%;height:${box.height}%;"></div>
+          </div>
+        </div>
+      `;
+    }
+    function rowCard(row) {
+      const active = row.i === activeId ? ' active' : '';
+      const related = (row.r || []).filter(item => item !== row.m).slice(0, 3).join(' / ');
+      return `
+        <article class="result${active}" data-id="${row.i}">
+          <img loading="lazy" src="${row.bi}" alt="${row.m}">
+          <div class="meta">
+            <div class="badge">${row.cl || ''}</div>
+            <div class="part">${row.m}</div>
+            <div class="sub">${row.pc || ''} ${row.pn || '产品块截图'}</div>
+            <div class="sub">${row.b || ''} ${row.mt || ''}</div>
+            <div class="sub">PDF P${row.pg} · 图册 ${row.cp}${related ? ' · 相关 ' + related : ''}</div>
+            <div class="actions">
+              <button type="button" data-action="view" data-id="${row.i}">查看整页</button>
+              <button type="button" data-action="page" data-page="${row.pg}" data-catalog="${row.c}">同页产品</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+    function filteredRows() {
+      const q = norm(query.value);
+      return rows.filter(row => {
+        if (activeCatalog !== 'all' && row.c !== activeCatalog) return false;
+        if (!q) return true;
+        return row.s.includes(q);
+      }).slice(0, q ? 120 : 80);
+    }
+    function render() {
+      renderFilters();
+      const subset = filteredRows();
+      count.textContent = `${subset.length} / ${rows.length} 条`;
+      results.innerHTML = subset.length ? subset.map(rowCard).join('') : '<div class="empty">没有匹配结果。</div>';
+      const active = rows.find(row => row.i === activeId && (activeCatalog === 'all' || row.c === activeCatalog)) || subset[0];
+      activeId = active?.i || '';
+      renderViewer(active);
+    }
+    query.addEventListener('input', () => {
+      activeId = '';
+      render();
+    });
+    clear.addEventListener('click', () => {
+      query.value = '';
+      activeId = '';
+      render();
+      query.focus();
+    });
+    filters.addEventListener('click', event => {
+      const button = event.target.closest('[data-catalog]');
+      if (!button) return;
+      activeCatalog = button.dataset.catalog || 'all';
+      activeId = '';
+      render();
+    });
+    results.addEventListener('click', event => {
+      const action = event.target.closest('[data-action]');
+      const card = event.target.closest('.result');
+      if (action?.dataset.action === 'page') {
+        query.value = `P${action.dataset.page}`;
+        activeCatalog = action.dataset.catalog || activeCatalog;
+        activeId = '';
+        render();
+        return;
+      }
+      const id = action?.dataset.id || card?.dataset.id;
+      if (id) {
+        activeId = id;
+        render();
+      }
+    });
+    window.addEventListener('DOMContentLoaded', () => {
+      rows = window.CATALOG_ROWS || [];
+      activeId = rows[0]?.i || '';
+      render();
+    });
+  </script>
+</body>
+</html>
